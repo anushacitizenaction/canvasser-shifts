@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Canvasser shift scheduler</title>
+<style>
+  :root {
+    --navy: #052f4a;
+    --cream: #F4EFE8;
+    --blue: #3989c9;
+    --teal: #009ca5;
+    --gold: #fca311;
+    --gray: #6b7280;
+    --border: #d9d3c7;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: 'Libre Franklin', 'Segoe UI', Arial, sans-serif;
+    background: var(--cream);
+    color: var(--navy);
+  }
+  header {
+    background: var(--navy);
+    color: var(--cream);
+    padding: 16px 20px;
+  }
+  header h1 { margin: 0; font-size: 18px; font-weight: 600; }
+  header p { margin: 4px 0 0; font-size: 13px; opacity: 0.8; }
+  nav {
+    display: flex;
+    gap: 4px;
+    background: white;
+    border-bottom: 2px solid var(--border);
+    padding: 0 20px;
+    overflow-x: auto;
+  }
+  nav button {
+    background: none;
+    border: none;
+    padding: 12px 16px;
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--gray);
+    cursor: pointer;
+    border-bottom: 3px solid transparent;
+    white-space: nowrap;
+  }
+  nav button.active {
+    color: var(--navy);
+    border-bottom-color: var(--teal);
+  }
+  main {
+    max-width: 960px;
+    width: 100%;
+    margin: 0 auto;
+    padding: 20px;
+  }
+  html, body { width: 100%; max-width: 100%; }
+  .card {
+    background: white;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+    margin-bottom: 14px;
+  }
+  .card h3 { margin: 0 0 4px; font-size: 15px; }
+  .card .meta { font-size: 13px; color: var(--gray); margin-bottom: 8px; }
+  .tag {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 20px;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
+  }
+  .tag-canvass { background: #e1f5ee; color: #085041; }
+  .tag-meeting { background: #faece7; color: #4a1b0c; }
+  .tag-done { background: #eaf3de; color: #27500a; }
+  .tag-pending { background: #faeeda; color: #633806; }
+  button.action {
+    background: var(--teal);
+    color: white;
+    border: none;
+    padding: 8px 14px;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  button.action:hover { opacity: 0.9; }
+  button.secondary {
+    background: white;
+    color: var(--navy);
+    border: 1px solid var(--border);
+    padding: 8px 14px;
+    border-radius: 6px;
+    font-size: 13px;
+    cursor: pointer;
+  }
+  button.danger {
+    background: white;
+    color: #a32d2d;
+    border: 1px solid #f0d0d0;
+    padding: 6px 10px;
+    border-radius: 6px;
+    font-size: 12px;
+    cursor: pointer;
+  }
+  select, input, textarea {
+    width: 100%;
+    padding: 8px 10px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 14px;
+    font-family: inherit;
+    margin-bottom: 10px;
+  }
+  label { font-size: 13px; font-weight: 600; color: var(--navy); display: block; margin-bottom: 4px; }
+  .field-row { display: flex; gap: 10px; }
+  .field-row > div { flex: 1; }
+  .empty {
+    text-align: center;
+    color: var(--gray);
+    font-size: 14px;
+    padding: 40px 20px;
+  }
+  .banner {
+    background: white;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px 14px;
+    margin-bottom: 16px;
+    font-size: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--border); }
+  th { color: var(--gray); font-weight: 600; font-size: 12px; text-transform: uppercase; }
+  .total-row td { font-weight: 700; border-top: 2px solid var(--navy); }
+  .modal-overlay {
+    position: static;
+    background: rgba(5,47,74,0.45);
+    min-height: 100vh;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 30px 16px;
+  }
+  .modal {
+    background: white;
+    border-radius: 12px;
+    padding: 20px;
+    max-width: 480px;
+    width: 100%;
+  }
+  .modal h3 { margin-top: 0; }
+  .close-row { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+  .hidden { display: none; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .small-note { font-size: 12px; color: var(--gray); margin-top: -4px; margin-bottom: 10px; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Canvasser shift scheduler</h1>
+  <p id="identity-line">Loading…</p>
+</header>
+
+<nav id="tabs"></nav>
+
+<main id="app">
+  <div class="empty">Loading…</div>
+</main>
+
+<div id="modal-root"></div>
+
+<script>
+// ---------- backend config ----------
+// Paste your Apps Script Web app URL here (see Code.gs setup comments).
+const API_URL = 'PASTE_YOUR_APPS_SCRIPT_WEB_APP_URL_HERE';
+
+// ---------- backend helpers ----------
+async function postAction(action, payload) {
+  await fetch(API_URL, {
+    method: 'POST',
+    // text/plain avoids a CORS preflight; Apps Script still parses it as JSON.
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({ action, payload })
+  });
+}
+
+function normDate(val) {
+  if (!val) return '';
+  return typeof val === 'string' ? val.slice(0, 10) : new Date(val).toISOString().slice(0, 10);
+}
+function normTime(val) {
+  if (!val) return '';
+  if (typeof val === 'string' && /^\d{1,2}:\d{2}/.test(val)) return val.slice(0, 5);
+  const d = new Date(val);
+  return isNaN(d) ? String(val) : d.toISOString().slice(11, 16);
+}
+
+// ---------- state ----------
+let canvassers = [];   // {name, city}
+let shifts = [];       // {id, city, date, start, end, location, type, notes, cap}
+let activity = [];     // {shiftId, name, claimedAt, checkoutAt, doors, contacts, notes, fileText}
+let currentUser = null; // {name, city}
+let activeTab = 'claim';
+let isAdmin = false;
+
+function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+
+function fmtDate(d) {
+  const dt = new Date(d + 'T00:00:00');
+  return dt.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+}
+function hoursFor(shift) {
+  const [sh, sm] = shift.start.split(':').map(Number);
+  const [eh, em] = shift.end.split(':').map(Number);
+  let mins = (eh * 60 + em) - (sh * 60 + sm);
+  if (mins < 0) mins += 24 * 60;
+  return Math.round((mins / 60) * 100) / 100;
+}
+
+async function loadAll() {
+  try {
+    const res = await fetch(API_URL);
+    if (!res.ok) throw new Error('Server responded with status ' + res.status);
+    const data = await res.json();
+    canvassers = (data.canvassers || []).map(c => ({ name: c.Name, city: c.City }));
+    shifts = (data.shifts || []).map(s => ({
+      id: s.ID, city: s.City, date: normDate(s.Date), start: normTime(s.Start), end: normTime(s.End),
+      location: s.Location, type: s.Type, cap: s.Cap ? Number(s.Cap) : null, notes: s.Notes
+    }));
+    activity = (data.activity || []).map(a => ({
+      shiftId: a.ShiftID, name: a.Name, claimedAt: a.ClaimedAt, checkoutAt: a.CheckoutAt || null,
+      doors: a.Doors, contacts: a.Contacts, notes: a.Notes, fileText: a.FileText
+    }));
+    return true;
+  } catch (e) {
+    console.error('Could not load from the sheet', e);
+    document.getElementById('app').innerHTML =
+      '<div class="empty">Could not connect to the sheet backend.<br>' + e.message +
+      '<br><br>Check that API_URL points to your deployed Apps Script URL, that the deployment access is set to "Anyone," and that you deployed a version after your latest edits.</div>';
+    return false;
+  }
+}
+
+// ---------- identity ----------
+function renderIdentityLine() {
+  const el = document.getElementById('identity-line');
+  if (!currentUser) {
+    el.textContent = 'Select your name to get started';
+  } else {
+    el.textContent = currentUser.name + ' · ' + currentUser.city + (isAdmin ? ' · admin' : '');
+  }
+}
+
+function showIdentityPicker() {
+  const root = document.getElementById('modal-root');
+  const options = canvassers.map(c => `<option value="${c.name}">${c.name} (${c.city})</option>`).join('');
+  root.innerHTML = `
+    <div class="modal-overlay">
+      <div class="modal">
+        <h3>Who are you?</h3>
+        <p class="small-note">Pick your name. This only lasts for this browser session, you'll pick again next time you open the page.</p>
+        <select id="who-select">
+          <option value="">Select your name…</option>
+          ${options}
+          <option value="__admin">I'm the admin</option>
+        </select>
+        <div id="admin-pass-wrap" class="hidden">
+          <label>Admin passcode</label>
+          <input type="password" id="admin-pass" placeholder="Enter passcode" />
+        </div>
+        <div class="close-row">
+          <button class="action" onclick="confirmIdentity()">Continue</button>
+        </div>
+      </div>
+    </div>`;
+  document.getElementById('who-select').addEventListener('change', (e) => {
+    document.getElementById('admin-pass-wrap').classList.toggle('hidden', e.target.value !== '__admin');
+  });
+}
+
+function confirmIdentity() {
+  const val = document.getElementById('who-select').value;
+  if (!val) return;
+  if (val === '__admin') {
+    const pass = document.getElementById('admin-pass').value;
+    if (pass !== 'canvass2026') {
+      alert("That passcode isn't right. Ask Anusha for it.");
+      return;
+    }
+    isAdmin = true;
+    currentUser = { name: 'Admin', city: null };
+    activeTab = 'admin';
+  } else {
+    const found = canvassers.find(c => c.name === val);
+    currentUser = found;
+    isAdmin = false;
+    activeTab = 'claim';
+  }
+  document.getElementById('modal-root').innerHTML = '';
+  renderIdentityLine();
+  renderTabs();
+  renderTab();
+}
+
+// ---------- tabs ----------
+function renderTabs() {
+  const tabsEl = document.getElementById('tabs');
+  const tabs = isAdmin
+    ? [['admin', 'Manage shifts'], ['people', 'Canvassers'], ['payroll', 'Payroll']]
+    : [['claim', 'Claim shifts'], ['mine', 'My shifts']];
+  tabsEl.innerHTML = tabs.map(([key, label]) =>
+    `<button class="${activeTab === key ? 'active' : ''}" onclick="switchTab('${key}')">${label}</button>`
+  ).join('') + `<button onclick="switchUser()" style="margin-left:auto; color:var(--teal);">Switch person</button>`;
+}
+function switchTab(key) { activeTab = key; renderTab(); renderTabs(); }
+function switchUser() { currentUser = null; isAdmin = false; showIdentityPicker(); }
+
+// ---------- render router ----------
+function renderTab() {
+  const app = document.getElementById('app');
+  if (!currentUser) { app.innerHTML = '<div class="empty">Select your name above to continue.</div>'; return; }
+  if (activeTab === 'claim') return renderClaim(app);
+  if (activeTab === 'mine') return renderMine(app);
+  if (activeTab === 'admin') return renderAdminShifts(app);
+  if (activeTab === 'people') return renderAdminPeople(app);
+  if (activeTab === 'payroll') return renderPayroll(app);
+}
+
+// ---------- claim tab ----------
+function renderClaim(app) {
+  const mine = shifts
+    .filter(s => s.city === currentUser.city)
+    .sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start));
+
+  if (mine.length === 0) {
+    app.innerHTML = `<div class="empty">No shifts in ${currentUser.city} yet. Check back soon.</div>`;
+    return;
+  }
+
+  app.innerHTML = mine.map(s => {
+    const claims = activity.filter(a => a.shiftId === s.id);
+    const iClaimed = claims.some(a => a.name === currentUser.name);
+    const isFull = s.type === 'meeting' && s.cap && claims.length >= s.cap;
+    const countLabel = s.type === 'meeting'
+      ? `${claims.length}/${s.cap || 1} claimed`
+      : `${claims.length} claimed`;
+    return `
+      <div class="card">
+        <span class="tag ${s.type === 'canvass' ? 'tag-canvass' : 'tag-meeting'}">${s.type === 'canvass' ? 'Canvass' : '1-1 meeting'}</span>
+        <h3>${fmtDate(s.date)}, ${s.start}–${s.end}</h3>
+        <div class="meta">${s.location} · ${countLabel}${s.notes ? ' · ' + s.notes : ''}</div>
+        ${iClaimed
+          ? `<button class="secondary" onclick="unclaim('${s.id}')">Unclaim</button>`
+          : isFull
+            ? `<button class="secondary" disabled>Full</button>`
+            : `<button class="action" onclick="claim('${s.id}')">Claim this shift</button>`}
+      </div>`;
+  }).join('');
+}
+
+async function claim(shiftId) {
+  const claimedAt = new Date().toISOString();
+  await postAction('claim', { shiftId, name: currentUser.name, claimedAt });
+  await loadAll();
+  renderTab();
+}
+async function unclaim(shiftId) {
+  await postAction('unclaim', { shiftId, name: currentUser.name });
+  await loadAll();
+  renderTab();
+}
+
+// ---------- my shifts / checkout ----------
+function renderMine(app) {
+  const myActivity = activity.filter(a => a.name === currentUser.name);
+  if (myActivity.length === 0) {
+    app.innerHTML = '<div class="empty">You haven\\'t claimed any shifts yet. Check the Claim shifts tab.</div>';
+    return;
+  }
+  const rows = myActivity
+    .map(a => ({ a, shift: shifts.find(s => s.id === a.shiftId) }))
+    .filter(r => r.shift)
+    .sort((x, y) => (x.shift.date + x.shift.start).localeCompare(y.shift.date + y.shift.start));
+
+  app.innerHTML = rows.map(({ a, shift }) => `
+    <div class="card">
+      <span class="tag ${a.checkoutAt ? 'tag-done' : 'tag-pending'}">${a.checkoutAt ? 'Checked out' : 'Not checked out'}</span>
+      <h3>${fmtDate(shift.date)}, ${shift.start}–${shift.end}</h3>
+      <div class="meta">${shift.location} · ${shift.type === 'canvass' ? 'Canvass' : '1-1 meeting'} · ${hoursFor(shift)} hrs</div>
+      ${a.checkoutAt
+        ? `<button class="secondary" onclick="openCheckout('${shift.id}')">Edit checkout</button>`
+        : `<button class="action" onclick="openCheckout('${shift.id}')">Check out</button>`}
+    </div>`).join('');
+}
+
+function openCheckout(shiftId) {
+  const shift = shifts.find(s => s.id === shiftId);
+  const a = activity.find(x => x.shiftId === shiftId && x.name === currentUser.name);
+  const root = document.getElementById('modal-root');
+  const isCanvass = shift.type === 'canvass';
+  root.innerHTML = `
+    <div class="modal-overlay">
+      <div class="modal">
+        <h3>Check out: ${fmtDate(shift.date)}, ${shift.location}</h3>
+        ${isCanvass ? `
+          <label>Doors knocked</label>
+          <input type="number" id="co-doors" value="${a.doors || ''}" placeholder="e.g. 45" />
+          <label>Contacts made</label>
+          <input type="number" id="co-contacts" value="${a.contacts || ''}" placeholder="e.g. 18" />
+          <label>Data upload (paste CSV or notes)</label>
+          <textarea id="co-file" rows="4" placeholder="Paste your canvassing data here, or upload a text/CSV file below">${a.fileText || ''}</textarea>
+          <input type="file" id="co-file-input" accept=".csv,.txt" />
+          <p class="small-note">File uploads read as plain text. If your data export is a spreadsheet, open it and paste the contents instead.</p>
+        ` : `
+          <p class="small-note">1-1 meetings don't need data entry, just confirm it happened.</p>
+        `}
+        <label>Notes (optional)</label>
+        <textarea id="co-notes" rows="2" placeholder="Anything worth flagging">${a.notes || ''}</textarea>
+        <div class="close-row">
+          <button class="secondary" onclick="document.getElementById('modal-root').innerHTML=''">Cancel</button>
+          <button class="action" onclick="submitCheckout('${shiftId}')">Confirm completed</button>
+        </div>
+      </div>
+    </div>`;
+  const fileInput = document.getElementById('co-file-input');
+  if (fileInput) {
+    fileInput.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => { document.getElementById('co-file').value = ev.target.result; };
+      reader.readAsText(file);
+    });
+  }
+}
+
+async function submitCheckout(shiftId) {
+  const shift = shifts.find(s => s.id === shiftId);
+  const payload = {
+    shiftId,
+    name: currentUser.name,
+    checkoutAt: new Date().toISOString(),
+    notes: document.getElementById('co-notes').value
+  };
+  if (shift.type === 'canvass') {
+    payload.doors = document.getElementById('co-doors').value;
+    payload.contacts = document.getElementById('co-contacts').value;
+    payload.fileText = document.getElementById('co-file').value;
+  }
+  await postAction('checkout', payload);
+  await loadAll();
+  document.getElementById('modal-root').innerHTML = '';
+  renderTab();
+}
+
+// ---------- admin: shifts ----------
+function renderAdminShifts(app) {
+  const cities = [...new Set(canvassers.map(c => c.city))];
+  app.innerHTML = `
+    <div class="card">
+      <h3>Add a shift</h3>
+      <div class="field-row">
+        <div><label>City</label>
+          <select id="new-city">${cities.map(c => `<option value="${c}">${c}</option>`).join('') || '<option value="">Add canvassers first</option>'}</select>
+        </div>
+        <div><label>Type</label>
+          <select id="new-type" onchange="document.getElementById('new-cap-wrap').classList.toggle('hidden', this.value!=='meeting')">
+            <option value="canvass">Canvass</option>
+            <option value="meeting">1-1 meeting</option>
+          </select>
+        </div>
+      </div>
+      <div class="field-row">
+        <div><label>Date</label><input type="date" id="new-date" /></div>
+        <div><label>Start</label><input type="time" id="new-start" /></div>
+        <div><label>End</label><input type="time" id="new-end" /></div>
+      </div>
+      <label>Location</label>
+      <input type="text" id="new-location" placeholder="e.g. Farmers market" />
+      <div id="new-cap-wrap" class="hidden">
+        <label>Meeting capacity</label>
+        <input type="number" id="new-cap" value="1" />
+      </div>
+      <label>Notes (optional)</label>
+      <input type="text" id="new-notes" placeholder="Anything canvassers should know" />
+      <button class="action" onclick="addShift()">Add shift</button>
+    </div>
+    <div id="shift-list"></div>
+  `;
+  renderShiftList();
+}
+
+function renderShiftList() {
+  const listEl = document.getElementById('shift-list');
+  const sorted = [...shifts].sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start));
+  if (sorted.length === 0) { listEl.innerHTML = '<div class="empty">No shifts yet.</div>'; return; }
+  listEl.innerHTML = sorted.map(s => {
+    const claims = activity.filter(a => a.shiftId === s.id);
+    const names = claims.map(a => a.name + (a.checkoutAt ? ' ✓' : '')).join(', ') || 'none yet';
+    return `
+      <div class="card">
+        <span class="tag ${s.type === 'canvass' ? 'tag-canvass' : 'tag-meeting'}">${s.city}</span>
+        <h3>${fmtDate(s.date)}, ${s.start}–${s.end} · ${s.location}</h3>
+        <div class="meta">Claimed: ${names}</div>
+        <button class="danger" onclick="deleteShift('${s.id}')">Delete shift</button>
+      </div>`;
+  }).join('');
+}
+
+async function addShift() {
+  const city = document.getElementById('new-city').value;
+  const date = document.getElementById('new-date').value;
+  const start = document.getElementById('new-start').value;
+  const end = document.getElementById('new-end').value;
+  const location = document.getElementById('new-location').value;
+  const type = document.getElementById('new-type').value;
+  const cap = document.getElementById('new-cap') ? document.getElementById('new-cap').value : null;
+  const notes = document.getElementById('new-notes').value;
+  if (!city || !date || !start || !end || !location) { alert('Fill in city, date, start, end, and location.'); return; }
+  await postAction('addShift', {
+    id: uid(), city, date, start, end, location, type,
+    cap: type === 'meeting' ? Number(cap || 1) : '', notes
+  });
+  await loadAll();
+  renderAdminShifts(document.getElementById('app'));
+}
+async function deleteShift(id) {
+  if (!confirm('Delete this shift? Any claims and checkouts for it will also be removed.')) return;
+  await postAction('deleteShift', { id });
+  await loadAll();
+  renderAdminShifts(document.getElementById('app'));
+}
+
+// ---------- admin: people ----------
+function renderAdminPeople(app) {
+  app.innerHTML = `
+    <div class="card">
+      <h3>Add a canvasser</h3>
+      <div class="field-row">
+        <div><label>Name</label><input type="text" id="new-name" placeholder="Full name" /></div>
+        <div><label>City</label><input type="text" id="new-person-city" placeholder="e.g. Chicago" /></div>
+      </div>
+      <button class="action" onclick="addCanvasser()">Add canvasser</button>
+    </div>
+    <div id="people-list"></div>
+  `;
+  renderPeopleList();
+}
+function renderPeopleList() {
+  const el = document.getElementById('people-list');
+  if (canvassers.length === 0) { el.innerHTML = '<div class="empty">No canvassers added yet.</div>'; return; }
+  el.innerHTML = `<div class="card"><table>
+    <tr><th>Name</th><th>City</th><th></th></tr>
+    ${canvassers.map(c => `<tr><td>${c.name}</td><td>${c.city}</td><td><button class="danger" onclick="removeCanvasser('${c.name}')">Remove</button></td></tr>`).join('')}
+  </table></div>`;
+}
+async function addCanvasser() {
+  const name = document.getElementById('new-name').value.trim();
+  const city = document.getElementById('new-person-city').value.trim();
+  if (!name || !city) { alert('Enter both a name and a city.'); return; }
+  if (canvassers.some(c => c.name.toLowerCase() === name.toLowerCase())) { alert('That name is already on the list.'); return; }
+  await postAction('addCanvasser', { name, city });
+  await loadAll();
+  renderAdminPeople(document.getElementById('app'));
+}
+async function removeCanvasser(name) {
+  if (!confirm(`Remove ${name} from the canvasser list?`)) return;
+  await postAction('removeCanvasser', { name });
+  await loadAll();
+  renderAdminPeople(document.getElementById('app'));
+}
+
+// ---------- admin: payroll ----------
+function renderPayroll(app) {
+  const today = new Date().toISOString().slice(0, 10);
+  app.innerHTML = `
+    <div class="card">
+      <h3>Payroll summary</h3>
+      <div class="field-row">
+        <div><label>From</label><input type="date" id="pay-from" value="2026-01-01" /></div>
+        <div><label>To</label><input type="date" id="pay-to" value="${today}" /></div>
+      </div>
+      <button class="action" onclick="computePayroll()">Calculate</button>
+      <button class="secondary" onclick="exportCsv()">Export CSV</button>
+    </div>
+    <div id="payroll-table"></div>
+  `;
+  computePayroll();
+}
+let lastPayrollRows = [];
+function computePayroll() {
+  const from = document.getElementById('pay-from').value;
+  const to = document.getElementById('pay-to').value;
+  const totals = {};
+  activity.forEach(a => {
+    if (!a.checkoutAt) return;
+    const shift = shifts.find(s => s.id === a.shiftId);
+    if (!shift) return;
+    if (shift.date < from || shift.date > to) return;
+    totals[a.name] = (totals[a.name] || 0) + hoursFor(shift);
+  });
+  lastPayrollRows = Object.entries(totals).map(([name, hours]) => ({ name, hours: Math.round(hours * 100) / 100 }));
+  const grandTotal = lastPayrollRows.reduce((sum, r) => sum + r.hours, 0);
+  const tableEl = document.getElementById('payroll-table');
+  if (lastPayrollRows.length === 0) {
+    tableEl.innerHTML = '<div class="empty">No completed checkouts in this date range.</div>';
+    return;
+  }
+  tableEl.innerHTML = `<div class="card"><table>
+    <tr><th>Canvasser</th><th>Hours</th></tr>
+    ${lastPayrollRows.map(r => `<tr><td>${r.name}</td><td>${r.hours}</td></tr>`).join('')}
+    <tr class="total-row"><td>Total</td><td>${Math.round(grandTotal * 100) / 100}</td></tr>
+  </table></div>`;
+}
+function exportCsv() {
+  if (lastPayrollRows.length === 0) { alert('Nothing to export for this range.'); return; }
+  const from = document.getElementById('pay-from').value;
+  const to = document.getElementById('pay-to').value;
+  let csv = 'Canvasser,Hours\\n';
+  lastPayrollRows.forEach(r => { csv += `${r.name},${r.hours}\\n`; });
+  const blob = new Blob([csv], { type: 'text/csv' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `payroll_${from}_to_${to}.csv`;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+// ---------- init ----------
+async function init() {
+  const ok = await loadAll();
+  if (!ok) return;
+  document.getElementById('app').innerHTML = '';
+  document.getElementById('identity-line').textContent = 'Select your name to get started';
+  renderTabs();
+  showIdentityPicker();
+}
+init();
+</script>
+</body>
+</html>
